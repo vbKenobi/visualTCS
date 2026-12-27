@@ -4,9 +4,9 @@
 // graph logic classes, and drawing code.
 
 // Imports
-import { Graph, Node, Edge, scatterNodes, fitNodesInto } from "./graph_lib/graph_logic.js";
-import { drawGraph, resizeCanvas, animateTraversal, drawHoverRing } from "./graph_lib/graph_draw.js";
-import { showStatus, setEmptyState } from "./ui_feedback.js";
+import { Graph, Node, Edge, scatterNodes, fitNodesInto } from "./graph_lib/graph_logic.js?v=20261227";
+import { drawGraph, resizeCanvas, animateTraversal, drawHoverRing } from "./graph_lib/graph_draw.js?v=20261227";
+import { showStatus, setEmptyState } from "./ui_feedback.js?v=20261227";
 
 // ----------------------------------------------------
 // Graph instance + UI state

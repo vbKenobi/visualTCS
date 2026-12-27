@@ -1,8 +1,8 @@
 // NOF Canvas Controller
 
-import { BehrendConstruction, NOFProtocol, BehrendDemo } from './nof_logic.js';
-import { drawBehrend, drawNOF, resizeCanvas } from './nof_draw.js';
-import { showStatus } from '../ui_feedback.js';
+import { BehrendConstruction, NOFProtocol, BehrendDemo } from './nof_logic.js?v=20261227';
+import { drawBehrend, drawNOF, resizeCanvas } from './nof_draw.js?v=20261227';
+import { showStatus } from '../ui_feedback.js?v=20261227';
 
 // State
 let behrendDemo = new BehrendDemo();
