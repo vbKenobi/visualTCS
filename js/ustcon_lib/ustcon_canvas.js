@@ -2,11 +2,11 @@
 // ----------------------------------------------------
 // Main UI controller for USTCON visualization
 
-import { Graph, scatterNodes, fitNodesInto } from "../graph_lib/graph_logic.js";
-import { resizeCanvas, drawHoverRing } from "../graph_lib/graph_draw.js";
-import { ReingoldAlgorithm } from "./ustcon_logic.js";
-import { drawAlgorithmStep, resizeCanvas as resizeAlgoCanvas } from "./ustcon_draw.js";
-import { showStatus, setEmptyState } from "../ui_feedback.js";
+import { Graph, scatterNodes, fitNodesInto } from "../graph_lib/graph_logic.js?v=20261227";
+import { resizeCanvas, drawHoverRing } from "../graph_lib/graph_draw.js?v=20261227";
+import { ReingoldAlgorithm } from "./ustcon_logic.js?v=20261227";
+import { drawAlgorithmStep, resizeCanvas as resizeAlgoCanvas } from "./ustcon_draw.js?v=20261227";
+import { showStatus, setEmptyState } from "../ui_feedback.js?v=20261227";
 
 // ----------------------------------------------------
 // State
