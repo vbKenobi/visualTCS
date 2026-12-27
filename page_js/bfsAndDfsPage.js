@@ -7,21 +7,24 @@
 document.addEventListener('DOMContentLoaded', () => {
     const codeTabs = document.querySelectorAll('.code-tab');
     const codeContents = document.querySelectorAll('.code-content');
+    const algorithmSelect = document.getElementById('algorithmSelect');
+
+    function activateTab(targetTab) {
+        codeTabs.forEach(t => {
+            const isActive = t.getAttribute('data-tab') === targetTab;
+            t.classList.toggle('active', isActive);
+            t.setAttribute('aria-selected', String(isActive));
+        });
+        codeContents.forEach(c => c.classList.toggle('active', c.id === `${targetTab}-code`));
+    }
 
     codeTabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            const targetTab = tab.getAttribute('data-tab');
-
-            // Remove active class from all tabs and contents
-            codeTabs.forEach(t => t.classList.remove('active'));
-            codeContents.forEach(c => c.classList.remove('active'));
-
-            // Add active class to clicked tab and corresponding content
-            tab.classList.add('active');
-            const targetContent = document.getElementById(`${targetTab}-code`);
-            if (targetContent) {
-                targetContent.classList.add('active');
-            }
-        });
+        tab.addEventListener('click', () => activateTab(tab.getAttribute('data-tab')));
     });
+
+    // Show the code for whichever algorithm is selected
+    if (algorithmSelect) {
+        algorithmSelect.addEventListener('change', () => activateTab(algorithmSelect.value));
+        activateTab(algorithmSelect.value);
+    }
 });

@@ -144,3 +144,58 @@ export class Graph {
         return traversal;
     }
 }
+
+// -------- Layout helper --------
+// Adds `count` nodes at random, well-spaced positions inside a
+// width × height area (inset by `margin`). Returns the new nodes.
+export function scatterNodes(graph, count, width, height, margin = 60) {
+    const innerW = Math.max(1, width - 2 * margin);
+    const innerH = Math.max(1, height - 2 * margin);
+    const minDist = Math.max(60, Math.min(innerW, innerH) / (Math.sqrt(count) + 0.5));
+    const added = [];
+
+    for (let attempt = 0; added.length < count && attempt < count * 400; attempt++) {
+        // Relax the spacing requirement if the area is too crowded
+        const required = attempt > count * 200 ? minDist * 0.6 : minDist;
+        const x = margin + Math.random() * innerW;
+        const y = margin + Math.random() * innerH;
+        if (added.every(n => Math.hypot(n.x - x, n.y - y) >= required)) {
+            added.push(graph.addNode(x, y));
+        }
+    }
+
+    return added;
+}
+
+// Keeps every node inside a width × height area (inset by `margin`) after the
+// canvas shrinks. Nodes are translated if that's enough, and only scaled down
+// when the layout is larger than the available space.
+export function fitNodesInto(nodes, width, height, margin = 24) {
+    if (!nodes.length || width <= 2 * margin || height <= 2 * margin) return;
+
+    const xs = nodes.map(n => n.x);
+    const ys = nodes.map(n => n.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+
+    const fits = minX >= margin && minY >= margin &&
+        maxX <= width - margin && maxY <= height - margin;
+    if (fits) return;
+
+    const availW = width - 2 * margin;
+    const availH = height - 2 * margin;
+    const spanX = maxX - minX;
+    const spanY = maxY - minY;
+    const scale = Math.min(1, spanX > 0 ? availW / spanX : 1, spanY > 0 ? availH / spanY : 1);
+
+    // Keep the layout as close to where it was as possible
+    const originX = Math.min(Math.max(minX, margin), width - margin - spanX * scale);
+    const originY = Math.min(Math.max(minY, margin), height - margin - spanY * scale);
+
+    nodes.forEach(n => {
+        n.x = originX + (n.x - minX) * scale;
+        n.y = originY + (n.y - minY) * scale;
+    });
+}

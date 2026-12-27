@@ -4,34 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VisualTCS</title>
+    <meta name="description" content="Interactive visualizations of algorithms and results in theoretical computer science.">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-    <style>
-        /* Page transition overlay */
-        .page-transition {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: #0d1117;
-            background-image: 
-                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-            background-size: 20px 20px;
-            z-index: 9999;
-            transform: translateX(100%);
-            pointer-events: none;
-            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .page-transition.active {
-            transform: translateX(0);
-        }
-        /* Smooth scroll behavior */
-        html {
-            scroll-behavior: smooth;
-        }
-    </style>
 </head>
 <body>
     <!-- Page transition overlay -->
@@ -45,26 +23,83 @@
             <p>Explore Algorithms, Graphs, and Paths</p>
             <a href="#features" class="cta-button" onclick="smoothScrollTo(event, 'features')">Try a Graph</a>
         </div>
+        <a href="#features" class="scroll-cue" aria-label="Scroll to visualizations" onclick="smoothScrollTo(event, 'features')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </a>
     </section>
 
     <!-- Algorithm Feature Cards -->
     <section id="features" class="features">
-        <div class="card" onclick="navigateWithTransition('ustcon.html')">
-            <h2>USTCON in Logspace</h2>
-            <div class="card-animation" id="graphLayoutCard"></div>
-            <p>Reingold's algorithm for undirected s-t connectivity in O(log n) space.</p>
-        </div>
-        <div class="card" onclick="navigateWithTransition('nof.html')">
-            <h2>NOF & Behrend</h2>
-            <div class="card-animation" id="nofCard"></div>
-            <p>Number on Forehead complexity and Behrend's 3-AP free construction.</p>
-        </div>
-        <div class="card" onclick="navigateWithTransition('bfsAndDfs.html')">
-            <h2>BFS / DFS</h2>
-            <div class="card-animation" id="bfsDfsCard"></div>
-            <p>Visualize BFS and DFS algorithms in action.</p>
+        <header class="section-head">
+            <span class="eyebrow">Visualizations</span>
+            <h2>Pick a topic and start exploring</h2>
+            <p>Interactive, step-by-step walkthroughs of classic results in theoretical computer science.</p>
+        </header>
+
+        <div class="card-grid">
+            <a class="card" href="ustcon.html" style="--tone: #00ffff">
+                <div class="card-preview">
+                    <canvas data-preview="ustcon" aria-hidden="true"></canvas>
+                    <span class="card-badge">Space complexity</span>
+                </div>
+                <div class="card-body">
+                    <h3>USTCON in Logspace</h3>
+                    <p>Reingold's algorithm for undirected s-t connectivity in O(log n) space, built from expanders and the zig-zag product.</p>
+                    <div class="card-tags">
+                        <span>Expanders</span>
+                        <span>Zig-zag product</span>
+                        <span>Derandomization</span>
+                    </div>
+                    <span class="card-cta">Open visualization
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                </div>
+            </a>
+
+            <a class="card" href="nof.html" style="--tone: #b57edc">
+                <div class="card-preview">
+                    <canvas data-preview="behrend" aria-hidden="true"></canvas>
+                    <span class="card-badge">Communication complexity</span>
+                </div>
+                <div class="card-body">
+                    <h3>NOF &amp; Behrend</h3>
+                    <p>Number-on-Forehead complexity and Behrend's construction of large 3-AP free sets.</p>
+                    <div class="card-tags">
+                        <span>3-AP free sets</span>
+                        <span>CheckSum</span>
+                        <span>Additive combinatorics</span>
+                    </div>
+                    <span class="card-cta">Open visualization
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                </div>
+            </a>
+
+            <a class="card" href="bfsAndDfs.html" style="--tone: #00ff99">
+                <div class="card-preview">
+                    <canvas data-preview="traversal" aria-hidden="true"></canvas>
+                    <span class="card-badge">Graph algorithms</span>
+                </div>
+                <div class="card-body">
+                    <h3>BFS / DFS</h3>
+                    <p>Draw your own graph and watch breadth-first and depth-first search explore it step by step.</p>
+                    <div class="card-tags">
+                        <span>Graph traversal</span>
+                        <span>Queues &amp; stacks</span>
+                        <span>Interactive</span>
+                    </div>
+                    <span class="card-cta">Open visualization
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                </div>
+            </a>
         </div>
     </section>
+
+    <footer class="site-footer">
+        <span>VisualTCS &middot; visualizing theoretical computer science</span>
+        <a href="https://github.com/vbKenobi/visualTCS" target="_blank" rel="noopener">GitHub</a>
+    </footer>
 
     <script src="page_js/app.js"></script>
     <script>
@@ -73,7 +108,7 @@
             event.preventDefault();
             const element = document.getElementById(elementId);
             if (element) {
-                element.scrollIntoView({ 
+                element.scrollIntoView({
                     behavior: 'smooth',
                     block: 'start'
                 });
@@ -83,15 +118,36 @@
         // Navigate with swipe transition
         function navigateWithTransition(url) {
             if (url === '#') return; // Skip placeholder links
-            
+
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                window.location.href = url;
+                return;
+            }
+
             const transition = document.getElementById('pageTransition');
             transition.classList.add('active');
-            
+
             // Navigate after animation completes
             setTimeout(() => {
                 window.location.href = url;
             }, 600);
         }
+
+        // Cards are real links; play the swipe transition on plain left-clicks
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                navigateWithTransition(card.getAttribute('href'));
+            });
+        });
+
+        // Remove the transition overlay when returning via the back button (bfcache)
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) {
+                document.getElementById('pageTransition').classList.remove('active');
+            }
+        });
     </script>
 </body>
 </html>

@@ -2,10 +2,11 @@
 // ----------------------------------------------------
 // Main UI controller for USTCON visualization
 
-import { Graph } from "../graph_lib/graph_logic.js";
-import { drawGraph, resizeCanvas } from "../graph_lib/graph_draw.js";
+import { Graph, scatterNodes, fitNodesInto } from "../graph_lib/graph_logic.js";
+import { resizeCanvas, drawHoverRing } from "../graph_lib/graph_draw.js";
 import { ReingoldAlgorithm } from "./ustcon_logic.js";
 import { drawAlgorithmStep, resizeCanvas as resizeAlgoCanvas } from "./ustcon_draw.js";
+import { showStatus, setEmptyState } from "../ui_feedback.js";
 
 // ----------------------------------------------------
 // State
@@ -37,9 +38,11 @@ resizeCanvas(inputCanvas);
 resizeAlgoCanvas(algoCanvas);
 
 window.addEventListener("resize", () => {
-    resizeCanvas(inputCanvas);
+    const { width, height } = resizeCanvas(inputCanvas);
     resizeAlgoCanvas(algoCanvas);
-    drawGraph(inputCtx, inputGraph);
+    // Opening the progress panel narrows the canvas; keep the drawn graph visible
+    fitNodesInto(inputGraph.nodes, width, height);
+    drawInputGraph();
     if (algorithm) {
         const stage = algorithm.getCurrentStage();
         if (stage) {
@@ -57,23 +60,29 @@ inputCanvas.addEventListener("mousedown", (e) => {
     selectedNode = inputGraph.nodes.find(n => n.contains(x, y));
     
     if (selectedNode) {
+        selectedEdge = null;
         isDragging = true;
         dragStartNode = selectedNode;
+        drawInputGraph();
         return;
     }
     
     selectedEdge = inputGraph.edges.find(edge => edge.contains(x, y));
     if (!selectedEdge) {
         inputGraph.addNode(x, y);
-        drawGraph(inputCtx, inputGraph);
     }
+    drawInputGraph();
 });
 
 inputCanvas.addEventListener("mousemove", (e) => {
+    const { x, y } = getMousePos(inputCanvas, e);
+    const hoverNode = inputGraph.nodes.find(n => n.contains(x, y));
+    inputCanvas.style.cursor = hoverNode ? "pointer" : "";
+
     if (!isDragging || !dragStartNode) return;
     
-    const { x, y } = getMousePos(inputCanvas, e);
-    drawGraph(inputCtx, inputGraph);
+    drawInputGraph();
+    if (hoverNode && hoverNode !== dragStartNode) drawHoverRing(inputCtx, hoverNode);
     
     inputCtx.beginPath();
     inputCtx.moveTo(dragStartNode.x, dragStartNode.y);
@@ -99,7 +108,7 @@ inputCanvas.addEventListener("mouseup", (e) => {
     
     isDragging = false;
     dragStartNode = null;
-    drawGraph(inputCtx, inputGraph);
+    drawInputGraph();
 });
 
 inputCanvas.addEventListener("dblclick", (e) => {
@@ -155,7 +164,8 @@ const buildGraphBtn = document.getElementById("buildGraphBtn");
 if (buildGraphBtn) {
     buildGraphBtn.addEventListener("click", () => {
         buildRandomGraph();
-        showStatus("Built random graph", "success");
+        resetAlgorithmView();
+        showStatus("Built random graph — press Run to start", "success");
     });
 }
 
@@ -169,36 +179,52 @@ if (clearBtn) {
         tNode = null;
         selectedNode = null;
         selectedEdge = null;
-        algorithm = null;
         
         drawInputGraph();
-        algoCtx.clearRect(0, 0, algoCanvas.width, algoCanvas.height);
-        
-        const stepDesc = document.getElementById("stepDescription");
-        if (stepDesc) {
-            stepDesc.innerHTML = `
-                <h4>Algorithm Overview</h4>
-                <p>
-                    1. Create fixed expander graph H<br>
-                    2. Make input graph G₀ regular (B² degree)<br>
-                    3. Iteratively apply: G_k = G²_{k-1} ⊗ H<br>
-                    4. Solve connectivity on final graph G_L
-                </p>
-            `;
-        }
-        const stepCounter = document.getElementById("stepCounter");
-        if (stepCounter) stepCounter.textContent = "Ready to run algorithm";
-        
-        const progressFill = document.getElementById("progressFill");
-        if (progressFill) progressFill.style.width = "0%";
-        
-        const prevBtn = document.getElementById("prevBtn");
-        const nextBtn = document.getElementById("nextBtn");
-        if (prevBtn) prevBtn.disabled = true;
-        if (nextBtn) nextBtn.disabled = true;
+        resetAlgorithmView();
         
         showStatus("Graph cleared", "info");
     });
+}
+
+// Discard any algorithm run and return the right panel to its initial state
+function resetAlgorithmView() {
+    algorithm = null;
+    if (animationTimer) {
+        clearInterval(animationTimer);
+        animationTimer = null;
+        isAnimating = false;
+    }
+    if (codeAdvanceTimer) {
+        clearInterval(codeAdvanceTimer);
+        codeAdvanceTimer = null;
+    }
+
+    algoCtx.clearRect(0, 0, algoCanvas.width, algoCanvas.height);
+    setEmptyState("algoEmpty", true);
+
+    const stepDesc = document.getElementById("stepDescription");
+    if (stepDesc) {
+        stepDesc.innerHTML = `
+            <h4>Algorithm Overview</h4>
+            <p>
+                1. Create fixed expander graph H<br>
+                2. Make input graph G₀ regular (B² degree)<br>
+                3. Iteratively apply: G_k = G²_{k-1} ⊗ H<br>
+                4. Solve connectivity on final graph G_L
+            </p>
+        `;
+    }
+    const stepCounter = document.getElementById("stepCounter");
+    if (stepCounter) stepCounter.textContent = "Ready to run algorithm";
+
+    const progressFill = document.getElementById("progressFill");
+    if (progressFill) progressFill.style.width = "0%";
+
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
 }
 
 const runAlgoBtn = document.getElementById("runAlgoBtn");
@@ -301,8 +327,10 @@ function runReingoldAlgorithm() {
         console.log('First stage:', firstStage);
         
         if (firstStage) {
+            setEmptyState("algoEmpty", false);
             displayStage(firstStage);
             updateProgress();
+            document.getElementById("stepPanel")?.classList.remove("collapsed");
         } else {
             console.error('First stage is null/undefined!');
             showStatus("Error: Could not get first stage", "error");
@@ -569,29 +597,30 @@ function getStepTitle(type) {
 // Helper functions
 // ----------------------------------------------------
 function buildRandomGraph() {
-    const nodeCount = 6 + Math.floor(Math.random() * 4);
     const { width, height } = inputCanvas.getBoundingClientRect();
-    const margin = 60;
     
     // Clear existing
     inputGraph.nodes = [];
     inputGraph.edges = [];
     sNode = null;
     tNode = null;
+    selectedNode = null;
+    selectedEdge = null;
     
-    // Add nodes
-    for (let i = 0; i < nodeCount; i++) {
-        const x = margin + Math.random() * (width - 2 * margin);
-        const y = margin + Math.random() * (height - 2 * margin);
-        inputGraph.addNode(x, y);
-    }
+    // Add well-spaced nodes
+    const nodeCount = scatterNodes(inputGraph, 6 + Math.floor(Math.random() * 4), width, height).length;
     
-    // Add random edges
+    // Add random edges between nearby nodes (keeps the drawing readable;
+    // the graph may still be disconnected, which is interesting for s-t connectivity)
     const edgeCount = nodeCount + Math.floor(Math.random() * nodeCount);
     for (let i = 0; i < edgeCount; i++) {
         const n1 = inputGraph.nodes[Math.floor(Math.random() * nodeCount)];
-        const n2 = inputGraph.nodes[Math.floor(Math.random() * nodeCount)];
-        if (n1 !== n2) {
+        const nearby = inputGraph.nodes
+            .filter(n => n !== n1)
+            .sort((a, b) => Math.hypot(a.x - n1.x, a.y - n1.y) - Math.hypot(b.x - n1.x, b.y - n1.y))
+            .slice(0, 3);
+        const n2 = nearby[Math.floor(Math.random() * nearby.length)];
+        if (n2) {
             inputGraph.addEdge(n1, n2);
         }
     }
@@ -605,9 +634,21 @@ function buildRandomGraph() {
 
 function drawInputGraph() {
     inputCtx.clearRect(0, 0, inputCanvas.width, inputCanvas.height);
+    setEmptyState("inputEmpty", inputGraph.nodes.length === 0);
     
     // Draw edges
     inputGraph.edges.forEach(edge => {
+        if (edge === selectedEdge) {
+            inputCtx.save();
+            inputCtx.beginPath();
+            inputCtx.moveTo(edge.node1.x, edge.node1.y);
+            inputCtx.lineTo(edge.node2.x, edge.node2.y);
+            inputCtx.strokeStyle = "rgba(0, 255, 255, 0.35)";
+            inputCtx.lineWidth = 10;
+            inputCtx.lineCap = "round";
+            inputCtx.stroke();
+            inputCtx.restore();
+        }
         inputCtx.beginPath();
         inputCtx.moveTo(edge.node1.x, edge.node1.y);
         inputCtx.lineTo(edge.node2.x, edge.node2.y);
@@ -632,7 +673,7 @@ function drawInputGraph() {
         inputCtx.stroke();
         
         inputCtx.fillStyle = "white";
-        inputCtx.font = "bold 14px Arial";
+        inputCtx.font = "600 14px Inter, Arial, sans-serif";
         inputCtx.textAlign = "center";
         inputCtx.textBaseline = "middle";
         
@@ -643,6 +684,18 @@ function drawInputGraph() {
         } else {
             inputCtx.fillText(node.id, node.x, node.y);
         }
+
+        // Dashed ring around the selected node (what Delete would remove)
+        if (node === selectedNode) {
+            inputCtx.save();
+            inputCtx.beginPath();
+            inputCtx.arc(node.x, node.y, 25, 0, Math.PI * 2);
+            inputCtx.strokeStyle = "rgba(230, 237, 243, 0.75)";
+            inputCtx.lineWidth = 1.5;
+            inputCtx.setLineDash([4, 4]);
+            inputCtx.stroke();
+            inputCtx.restore();
+        }
     });
 }
 
@@ -652,16 +705,6 @@ function getMousePos(canvas, evt) {
         x: evt.clientX - rect.left,
         y: evt.clientY - rect.top
     };
-}
-
-function showStatus(msg, type) {
-    const box = document.getElementById("statusMsg");
-    box.textContent = msg;
-    box.className = `status status-${type}`;
-    setTimeout(() => {
-        box.textContent = "";
-        box.className = "";
-    }, 2500);
 }
 
 // Initial draw

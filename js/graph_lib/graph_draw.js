@@ -33,12 +33,14 @@ export function resizeCanvas(canvas) {
 }
 
 // Draw the full graph
+// `selection` ({ node, edge }) highlights the item that Delete/Backspace would remove.
 export function drawGraph(
     ctx,
     graph,
     visitedNodes = new Set(),
     visitColor = "#00ff99",
-    currentNode = null
+    currentNode = null,
+    selection = null
 ) {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
@@ -53,6 +55,9 @@ export function drawGraph(
 
         const color = bothVisited ? visitColor : "#4a5568";
 
+        if (selection && selection.edge === edge) {
+            drawSelectedEdge(ctx, edge);
+        }
         drawEdge(ctx, edge, color, bothVisited);
     });
 
@@ -68,6 +73,48 @@ export function drawGraph(
 
         drawNode(ctx, node, isStart, color, isCurrent ? 1.3 : 1);
     });
+
+    if (selection && selection.node && graph.nodes.includes(selection.node)) {
+        drawSelectionRing(ctx, selection.node);
+    }
+}
+
+// Dashed ring around the selected node
+function drawSelectionRing(ctx, node) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(230, 237, 243, 0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Soft glow behind the selected edge
+function drawSelectedEdge(ctx, edge) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(edge.node1.x, edge.node1.y);
+    ctx.lineTo(edge.node2.x, edge.node2.y);
+    ctx.strokeStyle = "rgba(0, 255, 255, 0.35)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Highlight a node that an edge is being dragged onto
+export function drawHoverRing(ctx, node) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "#00ffff";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#00ffff";
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.restore();
 }
 
 // Draw a single node
@@ -83,7 +130,7 @@ function drawNode(ctx, node, isStart, color, scale = 1) {
     ctx.restore();
 
     ctx.fillStyle = "white";
-    ctx.font = "14px Arial";
+    ctx.font = "600 13px Inter, Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(node.id, node.x, node.y);
@@ -100,11 +147,13 @@ function drawEdge(ctx, edge, color, bold = false) {
 }
 
 // Animate a traversal sequence
-export async function animateTraversal(ctx, graph, traversal, color, stopAnimationRef) {
+// `onFrame(visited, currentNode)` is called after every drawn frame so callers can redraw it later.
+export async function animateTraversal(ctx, graph, traversal, color, stopAnimationRef, onFrame = null) {
     while (!stopAnimationRef.stop) {
         const visited = new Set();
 
         drawGraph(ctx, graph, visited, color);
+        if (onFrame) onFrame(visited, null);
         await sleep(500);
         if (stopAnimationRef.stop) break;
 
@@ -112,11 +161,13 @@ export async function animateTraversal(ctx, graph, traversal, color, stopAnimati
             if (stopAnimationRef.stop) break;
             
             drawGraph(ctx, graph, visited, color, id);
+            if (onFrame) onFrame(visited, id);
             await sleep(400);
             if (stopAnimationRef.stop) break;
 
             visited.add(id);
             drawGraph(ctx, graph, visited, color);
+            if (onFrame) onFrame(visited, null);
             await sleep(250);
         }
 

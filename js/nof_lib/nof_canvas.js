@@ -2,12 +2,15 @@
 
 import { BehrendConstruction, NOFProtocol, BehrendDemo } from './nof_logic.js';
 import { drawBehrend, drawNOF, resizeCanvas } from './nof_draw.js';
+import { showStatus } from '../ui_feedback.js';
 
 // State
 let behrendDemo = new BehrendDemo();
 let nofProtocol = null;
 let mode = 'demo';
 let isRunning = false;
+// Custom Behrend view shown in interactive mode (null = current demo phase)
+let behrendView = null;
 
 // Canvas elements
 const behrendCanvas = document.getElementById('behrendCanvas');
@@ -27,7 +30,7 @@ drawNOF(nofCtx, null, nofDims);
 window.addEventListener('resize', () => {
     behrendDims = resizeCanvas(behrendCanvas);
     nofDims = resizeCanvas(nofCanvas);
-    drawBehrend(behrendCtx, behrendDemo.getPhase(), getBehrendData(), behrendDims);
+    drawBehrend(behrendCtx, behrendView || behrendDemo.getPhase(), getBehrendData(), behrendDims);
     if (nofProtocol) {
         drawNOF(nofCtx, nofProtocol.getCurrentStage(), nofDims);
     } else {
@@ -118,6 +121,7 @@ function getBehrendData() {
 
 function runDemo() {
     isRunning = true;
+    behrendView = null;
     behrendDemo.reset();
     
     // Also run a sample NOF protocol
@@ -154,7 +158,8 @@ function runInteractive() {
     const k = parseInt(document.getElementById('kValue').value) || 5;
     const d = parseInt(document.getElementById('dValue').value) || 3;
     
-    drawBehrend(behrendCtx, { name: 'result', title: 'Behrend\'s Construction', description: `k=${k}, d=${d}` }, getBehrendData(), behrendDims);
+    behrendView = { name: 'result', title: 'Behrend\'s Construction', description: `k=${k}, d=${d}` };
+    drawBehrend(behrendCtx, behrendView, getBehrendData(), behrendDims);
     drawNOF(nofCtx, nofProtocol.getCurrentStage(), nofDims);
     
     prevBtn.disabled = false;
@@ -187,6 +192,7 @@ function runInteractive() {
 
 function reset() {
     behrendDemo.reset();
+    behrendView = null;
     nofProtocol = null;
     isRunning = false;
     
@@ -231,27 +237,6 @@ function updateProgress(progress) {
             `;
         }
     }
-}
-
-function showStatus(message, type) {
-    const statusMsg = document.getElementById('statusMsg');
-    statusMsg.textContent = message;
-    statusMsg.style.display = 'block';
-    
-    if (type === 'success') {
-        statusMsg.style.background = '#064e3b';
-        statusMsg.style.color = '#34d399';
-    } else if (type === 'error') {
-        statusMsg.style.background = '#7f1d1d';
-        statusMsg.style.color = '#fca5a5';
-    } else {
-        statusMsg.style.background = '#1e3a5f';
-        statusMsg.style.color = '#93c5fd';
-    }
-    
-    setTimeout(() => {
-        statusMsg.style.display = 'none';
-    }, 3000);
 }
 
 // Export for potential external use
