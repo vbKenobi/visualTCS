@@ -4,8 +4,9 @@
 // graph logic classes, and drawing code.
 
 // Imports
-import { Graph, Node, Edge } from "./graph_lib/graph_logic.js";
-import { drawGraph, resizeCanvas, animateTraversal } from "./graph_lib/graph_draw.js";
+import { Graph, Node, Edge, scatterNodes, fitNodesInto } from "./graph_lib/graph_logic.js";
+import { drawGraph, resizeCanvas, animateTraversal, drawHoverRing } from "./graph_lib/graph_draw.js";
+import { showStatus, setEmptyState } from "./ui_feedback.js";
 
 // ----------------------------------------------------
 // Graph instance + UI state
@@ -20,6 +21,8 @@ let dragStartNode = null;
 let animationRunning = false;
 const stopAnimationRef = { stop: false };
 let currentAnimationPromise = null;
+// Last frame drawn on the visualization canvas, so it can be restored after a resize
+let lastVizFrame = null;
 
 // ----------------------------------------------------
 // Canvas setup
@@ -31,16 +34,29 @@ const vizCanvas = document.getElementById("visualizationCanvas");
 const vizCtx = vizCanvas?.getContext("2d");
 
 const vizTitle = document.getElementById("vizTitle");
-const statusMsg = document.getElementById("statusMsg");
+
+// Redraw the input canvas (with current selection) and sync its empty state
+function renderInput() {
+    if (!drawCtx) return;
+    drawGraph(drawCtx, graph, undefined, undefined, null, { node: selectedNode, edge: selectedEdge });
+    setEmptyState("drawingEmpty", graph.nodes.length === 0);
+}
 
 if (drawCanvas && vizCanvas) {
     resizeCanvas(drawCanvas);
     resizeCanvas(vizCanvas);
 
     window.addEventListener("resize", () => {
-        resizeCanvas(drawCanvas);
+        const { width, height } = resizeCanvas(drawCanvas);
         resizeCanvas(vizCanvas);
-        drawGraph(drawCtx, graph);
+        // Side panels can narrow the canvas; keep the drawn graph visible
+        fitNodesInto(graph.nodes, width, height);
+        renderInput();
+        // Resizing clears the canvas; restore the last traversal frame
+        if (lastVizFrame) {
+            const { visited, color, current } = lastVizFrame;
+            drawGraph(vizCtx, graph, visited, color, current);
+        }
     });
 } else {
     console.error("Canvas elements not found!");
@@ -57,8 +73,10 @@ if (drawCanvas) {
         selectedNode = graph.nodes.find(n => n.contains(x, y));
 
         if (selectedNode) {
+            selectedEdge = null;
             isDragging = true;
             dragStartNode = selectedNode;
+            renderInput();
             return;
         }
 
@@ -67,19 +85,22 @@ if (drawCanvas) {
         if (!selectedEdge) {
             // Create new node
             graph.addNode(x, y);
-            drawGraph(drawCtx, graph);
         }
+        renderInput();
     });
 
     // ----------------------------------------------------
     // Mouse Move – Draw preview line when dragging
     // ----------------------------------------------------
     drawCanvas.addEventListener("mousemove", (e) => {
+        const { x, y } = getMousePos(drawCanvas, e);
+        const hoverNode = graph.nodes.find(n => n.contains(x, y));
+        drawCanvas.style.cursor = hoverNode ? "pointer" : "";
+
         if (!isDragging || !dragStartNode) return;
 
-        const { x, y } = getMousePos(drawCanvas, e);
-
-        drawGraph(drawCtx, graph);
+        renderInput();
+        if (hoverNode && hoverNode !== dragStartNode) drawHoverRing(drawCtx, hoverNode);
 
         // Draw temporary O-O line
         drawCtx.beginPath();
@@ -110,7 +131,7 @@ if (drawCanvas) {
     isDragging = false;
     dragStartNode = null;
 
-        drawGraph(drawCtx, graph);
+        renderInput();
     });
 
     // ----------------------------------------------------
@@ -123,7 +144,7 @@ if (drawCanvas) {
     if (node) {
         graph.startNode = node;
         showStatus(`Start node set to ${node.id}`, "success");
-        drawGraph(drawCtx, graph);
+        renderInput();
         }
     });
 }
@@ -137,7 +158,7 @@ document.addEventListener("keydown", (e) => {
     if (selectedNode) {
         graph.removeNode(selectedNode);
         selectedNode = null;
-        drawGraph(drawCtx, graph);
+        renderInput();
         e.preventDefault();
         return;
     }
@@ -145,7 +166,7 @@ document.addEventListener("keydown", (e) => {
     if (selectedEdge) {
         graph.removeEdge(selectedEdge);
         selectedEdge = null;
-        drawGraph(drawCtx, graph);
+        renderInput();
         e.preventDefault();
         return;
     }
@@ -154,6 +175,15 @@ document.addEventListener("keydown", (e) => {
 // ----------------------------------------------------
 // Clear Button
 // ----------------------------------------------------
+// Stop any running traversal and reset the visualization canvas
+function resetVisualization() {
+    if (animationRunning) stopAnimationRef.stop = true;
+    lastVizFrame = null;
+    if (vizCtx) drawGraph(vizCtx, new Graph());
+    if (vizTitle) vizTitle.textContent = "Algorithm Visualization";
+    setEmptyState("vizEmpty", true);
+}
+
 const clearBtn = document.getElementById("clearBtn");
 if (clearBtn) {
     clearBtn.addEventListener("click", () => {
@@ -164,13 +194,57 @@ if (clearBtn) {
         selectedNode = null;
         selectedEdge = null;
 
-        drawGraph(drawCtx, graph);
-        if (vizCtx) drawGraph(vizCtx, new Graph());
-
-        if (vizTitle) vizTitle.textContent = "Algorithm Visualization";
+        renderInput();
+        resetVisualization();
 
         showStatus("Graph cleared", "info");
     });
+}
+
+// ----------------------------------------------------
+// Sample Graph Button – random connected graph
+// ----------------------------------------------------
+const sampleBtn = document.getElementById("sampleBtn");
+if (sampleBtn && drawCanvas) {
+    sampleBtn.addEventListener("click", () => {
+        buildSampleGraph();
+        resetVisualization();
+        renderInput();
+        showStatus("Sample graph ready — press Run to traverse it", "success");
+    });
+}
+
+function buildSampleGraph() {
+    const { width, height } = drawCanvas.getBoundingClientRect();
+    graph.nodes = [];
+    graph.edges = [];
+    graph.startNode = null;
+    selectedNode = null;
+    selectedEdge = null;
+
+    const nodes = scatterNodes(graph, 7 + Math.floor(Math.random() * 3), width, height);
+    if (nodes.length < 2) return;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    // Spanning tree: link each node to its nearest earlier node so the graph is connected
+    for (let i = 1; i < nodes.length; i++) {
+        const nearest = nodes.slice(0, i).reduce((best, n) =>
+            dist(n, nodes[i]) < dist(best, nodes[i]) ? n : best
+        );
+        graph.addEdge(nodes[i], nearest);
+    }
+
+    // A few extra short edges to create cycles
+    for (let k = 0; k < 3; k++) {
+        const a = nodes[Math.floor(Math.random() * nodes.length)];
+        const candidates = nodes
+            .filter(n => n !== a)
+            .sort((p, q) => dist(a, p) - dist(a, q))
+            .slice(0, 3);
+        graph.addEdge(a, candidates[Math.floor(Math.random() * candidates.length)]);
+    }
+
+    graph.startNode = nodes[0];
 }
 
 // ----------------------------------------------------
@@ -184,14 +258,9 @@ if (runBtn) {
         return;
     }
 
-    if (!graph.startNode) {
-        showStatus("Double-click a node to set as start!", "error");
-        return;
-    }
-
     if (animationRunning) {
         stopAnimationRef.stop = true;
-        document.getElementById("runBtn").textContent = "▶ Run";
+        setRunButton(false);
         showStatus("Stopping animation...", "info");
         
         // Wait for animation to fully stop
@@ -205,29 +274,52 @@ if (runBtn) {
     }
 
     const algorithmChoice = document.getElementById("algorithmSelect").value;
+    const algorithmLabel = algorithmChoice.toUpperCase();
+
+    if (!graph.startNode) {
+        graph.startNode = graph.nodes[0];
+        renderInput();
+        showStatus(`Running ${algorithmLabel} from node ${graph.startNode.id} — double-click a node to change the start`, "info", 4000);
+    } else {
+        showStatus(`Running ${algorithmLabel} from node ${graph.startNode.id}`, "success");
+    }
 
     stopAnimationRef.stop = false;
     animationRunning = true;
+    setEmptyState("vizEmpty", false);
 
-    document.getElementById("runBtn").textContent = "⏸ Stop";
-    showStatus("Running algorithm(s)...", "info");
+    setRunButton(true);
 
     if (algorithmChoice === "dfs") {
         if (vizTitle) vizTitle.textContent = "DFS Traversal";
         const result = graph.runDFS(graph.startNode.id);
-        currentAnimationPromise = animateTraversal(vizCtx, graph, result, "#00ff99", stopAnimationRef);
+        currentAnimationPromise = animateTraversal(vizCtx, graph, result, "#00ff99", stopAnimationRef, recordFrame("#00ff99"));
         await currentAnimationPromise;
     } else if (algorithmChoice === "bfs") {
         if (vizTitle) vizTitle.textContent = "BFS Traversal";
         const result = graph.runBFS(graph.startNode.id);
-        currentAnimationPromise = animateTraversal(vizCtx, graph, result, "#9b59b6", stopAnimationRef);
+        currentAnimationPromise = animateTraversal(vizCtx, graph, result, "#9b59b6", stopAnimationRef, recordFrame("#9b59b6"));
         await currentAnimationPromise;
     }
 
     currentAnimationPromise = null;
     animationRunning = false;
-    document.getElementById("runBtn").textContent = "▶ Run";
+    setRunButton(false);
     });
+}
+
+function recordFrame(color) {
+    return (visited, current) => {
+        lastVizFrame = { visited, color, current };
+    };
+}
+
+function setRunButton(running) {
+    if (!runBtn) return;
+    runBtn.innerHTML = running
+        ? '<svg class="icon"><use href="#i-stop"/></svg><span class="label">Stop</span>'
+        : '<svg class="icon"><use href="#i-play"/></svg><span class="label">Run</span>';
+    runBtn.classList.toggle("is-running", running);
 }
 
 // ----------------------------------------------------
@@ -241,19 +333,5 @@ function getMousePos(canvas, evt) {
     };
 }
 
-function showStatus(msg, type) {
-    const box = document.getElementById("statusMsg");
-    if (!box) {
-        console.log(`Status: ${msg} (${type})`);
-        return;
-    }
-    box.textContent = msg;
-    box.className = `status status-${type}`;
-    setTimeout(() => {
-        box.textContent = "";
-        box.className = "";
-    }, 2500);
-}
-
 // Initial draw
-drawGraph(drawCtx, graph);
+renderInput();
